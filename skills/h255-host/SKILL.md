@@ -1,6 +1,6 @@
 ---
 name: h255-host
-description: Host or move one service onto the owner's H255 homelab (Docker VM 102, a `<name>.home.arpa` HTTPS domain through Caddy, nightly DB backup to the NAS). Use when the user says "host / move / deploy this service to the H255", "VM 102", "put X on a home.arpa domain", "stop serving from the 5090", "搬上 H255", "喺 H255 host", or asks where a new always-on service should run. Not for VM 101 GPU or Windows work details, and not for rebooting the H255 host.
+description: Host or move one service onto the owner's H255 homelab (Docker VM 102, a `<name>.home.arpa` HTTPS domain through Caddy, daily DB backup to the NAS outside its 23:00-08:00 JST quiet hours). Use when the user says "host / move / deploy this service to the H255", "VM 102", "put X on a home.arpa domain", "stop serving from the 5090", "搬上 H255", "喺 H255 host", or asks where a new always-on service should run. Not for VM 101 GPU or Windows work details, and not for rebooting the H255 host.
 ---
 
 # Host a service on the H255
@@ -28,6 +28,7 @@ On the owner's Windows PC the infra repo is `D:\git\10-my-infrastructure`. On an
 - **Stop only the processes you started or identified by port.**
 - **One commit per concern** in the service's repo, following that repo's own commit and push rule.
 - **Never port-forward.** The apps usually have no login; LAN only (optionally Tailscale, owner's choice).
+- **NAS quiet hours: nothing reads or writes the NAS between 23:00 and 08:00 JST** (owner rule 2026-12-12: the disks are loud at night). Schedules go between 08:00 and 23:00, every NAS script skips by itself inside the window, and an agent session waits until 08:00 before a manual backup, restore drill or copy.
 
 ## Step 1: Classify the service and pick modules
 
@@ -48,7 +49,7 @@ Modules (a service takes the ones that apply):
 | `secrets` | `.env` file kept outside git and image |
 | `jobs` | Cron-like work becomes a systemd timer on the VM |
 
-**Hard requirement:** every service with a `db` module gets a scheduled backup to the NAS (systemd timer on VM 102, nightly by default). The move is **not done** until Step 6 passes. If the owner wants to skip it, that is a decision to record, not a silent omission.
+**Hard requirement:** every service with a `db` module gets a scheduled backup to the NAS (systemd timer on VM 102, daily, between 08:00 and 23:00 JST). The move is **not done** until Step 6 passes. If the owner wants to skip it, that is a decision to record, not a silent omission.
 
 A mixed service (a bot with a web dashboard and Baidu client jobs) is split per component: one plan row each (Step 2).
 
@@ -74,7 +75,7 @@ Then send the owner **one message** containing:
 | 2 | Host port | next free port above the highest one in use |
 | 3 | Is the H255 the single source of truth, and does the old machine stop serving? | yes, yes |
 | 4 | LAN only, or also Tailscale? | LAN only |
-| 5 | Backup time (`db` services; the backup itself is mandatory) | nightly, a time that does not overlap another project's backup |
+| 5 | Backup time (`db` services; the backup itself is mandatory) | daily between 08:00 and 23:00 JST (never in the NAS quiet hours), 10 minutes apart from other projects' backups (natural-japanese 22:30 JST, gameplay 22:40 JST) |
 
 3. An **unknown-unknowns table**: what the agent adds by its own judgement / why / what it costs (minutes, files, RAM). Example row: "restore drill, proves the backup can be read back, 10 minutes". Additions the owner did not ask for are labelled, so he can cut them.
 
@@ -142,7 +143,8 @@ Reference: A `deploy/h255/backup/gameplay-backup.{sh,service,timer}`; B `deploy/
 
 | Requirement | Detail |
 |---|---|
-| Schedule | A systemd `.timer` on VM 102, `<project>-backup.timer`, nightly by default; the time was chosen in Step 2 and must not overlap another project's backup (they share the NAS mount credentials). Gameplay: 18:40 UTC = 03:40 JST nightly. |
+| Schedule | A systemd `.timer` on VM 102, `<project>-backup.timer`, daily between 08:00 and 23:00 JST; the time was chosen in Step 2 and must not overlap another project's backup (they share the NAS mount credentials). The VM clock is UTC: gameplay `OnCalendar=*-*-* 13:40:00 UTC` = 22:40 JST. |
+| Quiet-hours guard | The script's first step skips (exit 0, NAS untouched, `last-ok` unchanged) when the Tokyo hour is 23-07: `Persistent=true` fires a missed run when the VM boots, possibly at night. Copy A's `in_quiet_hours` (with its `NOW_HOUR_JST` test override) and test hours 07, 08, 22, 23. |
 | Consistent copy | The database's own backup API (SQLite online backup, in A `backup-db.cjs`), never `cp` of a live file |
 | Copy to the NAS share | Copy to a `.part` name, rename, then `sha256sum` the NAS file against the VM file; mismatch = delete the NAS file and fail |
 | `last-ok` | Write `/srv/<project>/backups/last-ok` **only after** the sha256 match |
@@ -177,7 +179,7 @@ Owner rule: docs follow decisions; text that is no longer true is deleted.
 
 | Where | What |
 |---|---|
-| Service repo `CLAUDE.md` and `AGENTS.md` | "Where it runs", commands, traps, and **the backup schedule written out** (for example gameplay: 18:40 UTC = 03:40 JST nightly, NAS keeps 30, VM keeps 7, `last-ok` over 26 h = failing) |
+| Service repo `CLAUDE.md` and `AGENTS.md` | "Where it runs", commands, traps, and **the backup schedule written out** (for example gameplay: 13:40 UTC = 22:40 JST daily, skipped 23:00-08:00 JST, NAS keeps 30, VM keeps 7, `last-ok` over 26 h = failing) |
 | Service repo `deploy/h255/README.md` | Runbook: first-time setup, deploy, restore from the NAS |
 | `my-infrastructure` repo | `CLAUDE.md` section 1 VM 102 row; `HOSTING.md` VM 102 row; `TRACKER.md` (Caddy row and a row for the new name); `setup/tls-caddy.html` table row. Commit and push that repo to `main` (its own rule). |
 | Owner's vault | Daily log, and todo lines for open gaps (for example the missing alert) |
