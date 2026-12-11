@@ -20,6 +20,7 @@ Skills are grouped by theme below. The **Invoke** column shows how each one fire
 | [ai-council](skills/ai-council/) | 🤖 | Evaluates a single idea, decision, or plan through five contrasting advisors (Contrarian Skeptic, First-Principles Engineer, Expansionist, Outsider, Executor), cross-critiques them, and delivers a Chairman's verdict: 1-hour decision, primary risk, #1 action. For A-vs-B technical choices use garen-debate instead. |
 | [grill-me](skills/grill-me/) | 👤 | Manual-invoke version of the same relentless plan/design interview. |
 | [table-viewer](skills/table-viewer/) | 🤖 | Builds a row-table viewer page (search, sort, count chips, star/note, bulk actions) in any repo: reads the repo, asks every open question in one batched round, gets a one-page spec approved, builds in layers, then verifies in a real browser. |
+| [h255-host](skills/h255-host/) | 🤖 | Hosts or moves one service onto the owner's H255 homelab: classifies it, plans with the owner before any live change, builds the Docker deploy, cuts over the data, adds the HTTPS home domain, sets a mandatory nightly NAS backup, then verifies end to end. |
 
 ### Building & improving skills
 
